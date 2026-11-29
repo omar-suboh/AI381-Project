@@ -6,6 +6,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
+# Apply Debian security patches (fixes libzstd1 CVE flagged by Trivy)
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 
 # 1) Dependencies first: this layer is cached until requirements.txt changes
 COPY requirements.txt .
