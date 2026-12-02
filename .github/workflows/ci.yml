@@ -35,10 +35,44 @@ jobs:
           python-version: "3.12"
       - run: pip install pip-audit
       - run: pip-audit -r requirements.txt
+      # Training deps never ship in the image, so report but don't block
+      - name: Audit training requirements
+        continue-on-error: true
+        run: pip-audit -r requirements-train.txt
+
+  mlflow-gate:
+    name: MLflow train + promotion gate
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      MLFLOW_TRACKING_URI: sqlite:///mlflow.db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-train.txt
+      - run: pip install -r requirements-train.txt
+      - name: Train and log to MLflow
+        run: python train_model.py
+      # Exit code 1 here fails the job and blocks build-scan-push
+      - name: Promotion gate
+        run: python promote_model.py
+      - name: Upload MLflow store and gate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-run-${{ github.sha }}
+          path: |
+            mlflow.db
+            mlruns/
+            artifacts/*.json
+          retention-days: 14
 
   build-scan-push:
     name: Build, scan image, push
-    needs: [test, dependency-scan]
+    needs: [test, dependency-scan, mlflow-gate]
     runs-on: ubuntu-latest
     permissions:
       contents: read

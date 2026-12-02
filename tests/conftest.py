@@ -9,7 +9,7 @@ if not MODEL_PATH.exists():
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     subprocess.run(
-        [sys.executable, "train_model.py"],
+        [sys.executable, "train_model.py", "--no-mlflow"],
         cwd=ROOT,
         check=True
     )
