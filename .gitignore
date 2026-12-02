@@ -6,3 +6,5 @@ __pycache__/
 mlruns/
 mlartifacts/
 artifacts/*.joblib
+mlflow.db
+artifacts/*.json

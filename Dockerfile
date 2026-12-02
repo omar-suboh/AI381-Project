@@ -21,7 +21,7 @@ COPY train_model.py churn_v1.csv ./
 
 # 3) Bake the model into the image so /health works on startup.
 #    model.py expects /app/artifacts/model.joblib
-RUN mkdir -p artifacts && python train_model.py
+RUN mkdir -p artifacts && python train_model.py --no-mlflow
 
 # 4) Run as non-root
 RUN useradd --create-home --uid 10001 appuser \

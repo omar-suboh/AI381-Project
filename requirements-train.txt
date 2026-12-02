@@ -1,0 +1,7 @@
+# Training + experiment tracking environment (CI "mlflow-gate" job, local dev).
+# NOT installed in the serving Docker image, which only needs requirements.txt.
+# pandas is left for pip to resolve so it stays compatible with mlflow's own pins.
+mlflow==3.18.0
+scikit-learn==1.9.1
+joblib==1.6.0
+pandas>=2.2
