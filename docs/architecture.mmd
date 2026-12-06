@@ -1,0 +1,12 @@
+flowchart LR
+    User[User / API Client] -->|HTTP :8000| PortForward[kubectl port-forward]
+    PortForward --> Service[ Kubernetes Service\nClusterIP :8000 ]
+    Service --> PodA[Pod: churn-api\nFastAPI + model]
+    Service --> PodB[Pod: churn-api\nFastAPI + model]
+    PodA --> HealthA[GET /health\nPOST /predict]
+    PodB --> HealthB[GET /health\nPOST /predict]
+    Dockerfile[Dockerfile\nBuild image + train model] --> Image[churn-api:local]
+    Image --> PodA
+    Image --> PodB
+    Deployment[Kubernetes Deployment\n2 replicas + probes + resources] --> PodA
+    Deployment --> PodB
