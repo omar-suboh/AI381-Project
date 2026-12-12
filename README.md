@@ -6,10 +6,10 @@ A containerized FastAPI service that predicts customer churn using a scikit-lear
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/health` | Confirms that the model is available and returns model/tracking metadata |
-| `POST` | `/predict` | Returns `churn_probability` and the `model_version` used for prediction |
+| `GET` | `/health` | Returns `{"status": "ok"}` when the model is loaded, or HTTP 503 if it is missing |
+| `POST` | `/predict` | Returns `prediction` (0 or 1) and `probability` (churn probability between 0 and 1) |
 
-The prediction request fields are `tenure_months`, `monthly_charges`, `contract`, `internet_service`, and `support_calls`. See [`sample_request.json`](sample_request.json) for an example. In the deployed API response verified for this project, `/predict` returns a probability value in `churn_probability` and the model identifier in `model_version`. The exact values depend on the packaged model and input.
+The prediction request fields are `tenure_months`, `monthly_charges`, `contract`, `internet_service`, and `support_calls`. See [`sample_request.json`](sample_request.json) for an example. A successful `/predict` response looks like `{"prediction": 1, "probability": 0.8}`. Invalid input returns HTTP 422.
 
 ## Run locally with Docker
 
@@ -69,7 +69,26 @@ Invoke-RestMethod -Uri http://localhost:8000/predict -Method Post -ContentType "
 ```
 
 For troubleshooting, recovery, and the pod-recreation exercise, see [`RUNBOOK.md`](RUNBOOK.md). The Kubernetes resources are in [`k8s/`](k8s/).
+## MLflow tracking and promotion gate
 
+Every training run is logged to MLflow (parameters, metrics, data hash) and registered as a new version of `churn-model`. A version gets the `production` alias only if it passes the promotion gate:
+
+| Check | Rule |
+|---|---|
+| Quality | ROC-AUC >= 0.70 and F1 >= 0.35 |
+| No regression | ROC-AUC no more than 0.01 below the current production model |
+| Smoke test | The registered model loads and predicts `sample_request.json` |
+
+Accuracy is not used: only 25% of customers churn, so a model that always predicts "no churn" scores 75% accuracy with F1 = 0.
+
+```powershell
+pip install -r requirements-train.txt
+python train_model.py
+python promote_model.py            # exit code 1 if the gate fails
+python promote_model.py --rollback # point production back to the previous version
+```
+
+In CI, the `mlflow-gate` job runs after the tests, and `build-scan-push` depends on it, so a model that fails the gate is never built or pushed. Details: [`docs/MLFLOW.md`](docs/MLFLOW.md).
 ## Architecture
 
 See [`docs/architecture.mmd`](docs/architecture.mmd) for the Mermaid architecture diagram source.
