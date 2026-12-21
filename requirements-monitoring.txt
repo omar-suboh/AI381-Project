@@ -1,0 +1,2 @@
+# Install after the project's normal requirements if you want to generate Evidently drift reports.
+evidently==0.7.23

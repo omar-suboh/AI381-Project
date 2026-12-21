@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: churn-api
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/omar-suboh/AI381-Project.git
+    targetRevision: deployment-docs
+    path: deploy
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: churn-api
+      namespace: default
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true

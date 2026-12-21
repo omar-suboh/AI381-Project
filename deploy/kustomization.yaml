@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+  - hpa.yaml
+  - gatewayclass.yaml
+  - gateway.yaml
+  - httproute.yaml
+  - servicemonitor.yaml
+images:
+  - name: churn-api
+    newName: ghcr.io/omar-suboh/ai381-project
+    newTag: latest

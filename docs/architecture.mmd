@@ -1,12 +1,19 @@
 flowchart LR
-    User[User / API Client] -->|HTTP :8000| PortForward[kubectl port-forward]
-    PortForward --> Service[ Kubernetes Service\nClusterIP :8000 ]
-    Service --> PodA[Pod: churn-api\nFastAPI + model]
-    Service --> PodB[Pod: churn-api\nFastAPI + model]
-    PodA --> HealthA[GET /health\nPOST /predict]
-    PodB --> HealthB[GET /health\nPOST /predict]
-    Dockerfile[Dockerfile\nBuild image + train model] --> Image[churn-api:local]
-    Image --> PodA
-    Image --> PodB
-    Deployment[Kubernetes Deployment\n2 replicas + probes + resources] --> PodA
-    Deployment --> PodB
+    Dev[Developer] -->|Git commit| GH[GitHub: deployment-docs]
+    GH --> CI[GitHub Actions CI]
+    CI -->|Build / test / scan / push| REG[GitHub Container Registry]
+    CI -->|Commit tested image tag| DEP[deploy/ Kustomize manifests]
+    DEP --> ARGO[Argo CD Application]
+    ARGO -. auto-sync .-> D[Deployment: churn-api]
+
+    Client[API Client] -->|HTTP :80| GW[Envoy Gateway]
+    GW --> HR[HTTPRoute]
+    HR --> SVC[Service: churn-api :8000]
+    SVC --> D
+    D --> P[FastAPI Pods + model]
+    HPA[HPA: 2–5 replicas / CPU 70%] -. scales .-> D
+
+    P -->|/metrics| SM[ServiceMonitor]
+    SM --> PROM[Prometheus]
+    PROM --> DASH[Grafana 4-panel dashboard]
+    PROM --> ALERT[Prometheus SLO alert]

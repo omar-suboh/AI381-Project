@@ -1,0 +1,25 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: churn-api-slo-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: churn-api.availability
+      rules:
+        - alert: ChurnApiAvailabilitySLOBreach
+          expr: |
+            (
+              sum(rate(http_requests_total{endpoint="/predict",status=~"5.."}[5m]))
+              /
+              clamp_min(sum(rate(http_requests_total{endpoint="/predict"}[5m])), 1)
+            ) > 0.01
+          for: 5m
+          labels:
+            severity: warning
+            service: churn-api
+          annotations:
+            summary: Churn API availability SLO is being breached
+            description: More than 1% of /predict requests returned HTTP 5xx for five minutes; the 99% availability objective is not met.
