@@ -11,4 +11,4 @@ resources:
 images:
   - name: churn-api
     newName: ghcr.io/omar-suboh/ai381-project
-    newTag: latest
+    newTag: sha-1ecef8b
