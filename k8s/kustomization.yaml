@@ -1,15 +1,15 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - deployment.yaml
-  - service.yaml
-  - agent.yaml
-  - ollama.yaml
+- deployment.yaml
+- service.yaml
+- agent.yaml
+- ollama.yaml
 # CI rewrites these tags after every merge to main
 images:
-  - name: churn-api
-    newName: ghcr.io/omar-suboh/ai381-project
-    newTag: latest
-  - name: churn-agent
-    newName: ghcr.io/omar-suboh/ai381-project-agent
-    newTag: latest
+- name: churn-agent
+  newName: ghcr.io/omar-suboh/ai381-project-agent
+  newTag: sha-26e2602
+- name: churn-api
+  newName: ghcr.io/omar-suboh/ai381-project
+  newTag: sha-26e2602
