@@ -1,0 +1,74 @@
+# Tool-calling agent: calls Ollama for the LLM and churn-api (Part 1) as a tool.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: churn-agent
+  labels:
+    app: churn-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: churn-agent
+  template:
+    metadata:
+      labels:
+        app: churn-agent
+    spec:
+      containers:
+        - name: churn-agent
+          image: churn-agent:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: OLLAMA_URL
+              value: http://ollama:11434
+            - name: LLM_MODEL
+              value: qwen2.5:1.5b
+            - name: CHURN_API_URL
+              value: http://churn-api:8000
+            - name: LLM_MAX_OUTPUT_TOKENS
+              value: "256"
+            - name: MAX_INPUT_CHARS
+              value: "2000"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /ready       # not ready until Ollama has the model
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: churn-agent
+  labels:
+    app: churn-agent
+spec:
+  type: ClusterIP
+  selector:
+    app: churn-agent
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
