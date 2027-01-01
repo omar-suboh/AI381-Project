@@ -110,6 +110,28 @@ OnLLM = Callable[[LLMReply, float], None]
 OnTool = Callable[[ToolCallRecord], None]
 
 
+# The model may only use details that the user actually gave.
+STATED = {
+    "month-to-month": r"month[- ]to[- ]month|monthly(?! (charge|bill|fee|payment))|شهري",
+    "one-year": r"(one|1)[- ]year|yearly|annual|سنوي|سنة",
+    "two-year": r"(two|2)[- ]year|سنتين|سنتان",
+    "fiber": r"fib(er|re)|فايبر|ألياف|الياف",
+    "dsl": r"dsl",
+    "none": r"no internet|without internet|بدون|لا يوجد|ما في",
+}
+
+
+def _all_stated(args: dict[str, Any], message: str) -> bool:
+    text = message.lower()
+    numbers = {float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)}
+    if re.search(r"\bno\b|zero|بدون|ولا", text):
+        numbers.add(0.0)
+    return (all(float(args[k]) in numbers
+                for k in ("tenure_months", "monthly_charges", "support_calls"))
+            and all(re.search(STATED[args[k]], text)
+                    for k in ("contract", "internet_service")))
+
+
 def run_agent(user_message: str, llm: ChatModel, tools: list[Tool], *, max_steps: int = 3,
               on_llm: OnLLM | None = None, on_tool: OnTool | None = None) -> AgentResult:
     registry = {tool.name: tool for tool in tools}
@@ -172,6 +194,11 @@ def run_agent(user_message: str, llm: ChatModel, tools: list[Tool], *, max_steps
             result.tool_calls.append(record)
             if on_tool:
                 on_tool(record)
+            if (wants_prediction and record.result
+                    and not _all_stated(record.result["input"], user_message)):
+                record.result, record.error = None, "details not given by the user"
+                result.answer = NEEDS_DETAILS_AR if ARABIC.search(user_message) else NEEDS_DETAILS_EN
+                return result
             payload = record.result if record.error is None else {"error": record.error}
             messages.append({
                 "role": "tool",
@@ -238,6 +265,9 @@ def _extract_and_predict(user_message, llm, registry, messages, specs, result,
     if on_tool:
         on_tool(record)
     if record.error:
+        return None
+    if not _all_stated(record.result["input"], user_message):
+        record.result, record.error = None, "details not given by the user"
         return None
 
     messages.append({"role": "assistant", "content": "", "tool_calls": [call]})
