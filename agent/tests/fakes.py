@@ -34,6 +34,19 @@ class ScriptedLLM:
         return True
 
 
+class ExtractingLLM(ScriptedLLM):
+    """ScriptedLLM that also supports the structured-output fallback."""
+
+    def __init__(self, extracted, *replies):
+        super().__init__(*replies)
+        self.extracted = extracted
+        self.extract_calls = 0
+
+    def extract(self, text, schema):
+        self.extract_calls += 1
+        return self.extracted, reply('{"json": true}', prompt=30, completion=20)
+
+
 def reply(content="", tool_calls=None, prompt=50, completion=10):
     return LLMReply(content=content, tool_calls=tool_calls or [],
                     prompt_tokens=prompt, completion_tokens=completion)
@@ -53,4 +66,4 @@ def churn_tool(prediction=1, probability=0.8, fail=None):
     return tool
 
 
-__all__ = ["CUSTOMER", "LLMError", "ScriptedLLM", "churn_tool", "reply", "tool_call"]
+__all__ = ["CUSTOMER", "ExtractingLLM", "LLMError", "ScriptedLLM", "churn_tool", "reply", "tool_call"]

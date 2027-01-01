@@ -32,6 +32,7 @@ def test_chat_end_to_end_with_tool():
     assert body["tool_calls"][0]["result"]["probability"] == 0.8
     assert body["usage"] == {"prompt_tokens": 100, "completion_tokens": 20}
     assert body["model"] == "fake-llm"
+    assert response.headers["content-type"] == "application/json; charset=utf-8"
 
 
 def test_chat_blocks_oversized_input():

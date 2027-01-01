@@ -5,6 +5,7 @@ import time
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Response
+from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
@@ -16,7 +17,12 @@ from .llm import LLMError, LLMReply, OllamaClient
 from .tools import ChurnTool
 from .tracing import current_trace_id, span
 
-app = FastAPI(title="Churn Agent", version="1.0.0")
+class UTF8JSONResponse(JSONResponse):
+    # Some clients (Windows PowerShell 5.1) mis-decode Arabic without an explicit charset.
+    media_type = "application/json; charset=utf-8"
+
+
+app = FastAPI(title="Churn Agent", version="1.0.0", default_response_class=UTF8JSONResponse)
 app.state.llm = OllamaClient(
     settings.ollama_url, settings.model,
     temperature=settings.temperature,

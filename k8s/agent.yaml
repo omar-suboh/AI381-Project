@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: churn-agent
-          image: churn-agent:local
+          image: churn-agent:v5
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

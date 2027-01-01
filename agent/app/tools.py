@@ -41,10 +41,15 @@ _CONTRACT_ALIASES = {
     "one-year": "one-year", "one year": "one-year", "1 year": "one-year",
     "1-year": "one-year", "yearly": "one-year", "annual": "one-year",
     "two-year": "two-year", "two year": "two-year", "2 year": "two-year", "2-year": "two-year",
+    "شهري": "month-to-month", "شهرية": "month-to-month",
+    "سنوي": "one-year", "سنة": "one-year", "سنة واحدة": "one-year",
+    "سنتين": "two-year", "سنتان": "two-year",
 }
 _INTERNET_ALIASES = {
     "fiber": "fiber", "fibre": "fiber", "fiber optic": "fiber", "fiber-optic": "fiber",
     "dsl": "dsl", "none": "none", "no": "none", "no internet": "none",
+    "فايبر": "fiber", "ألياف": "fiber", "الياف": "fiber", "ألياف ضوئية": "fiber",
+    "بدون": "none", "لا يوجد": "none", "ما في": "none",
 }
 
 

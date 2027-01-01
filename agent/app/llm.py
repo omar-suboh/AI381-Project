@@ -54,6 +54,52 @@ class OllamaClient:
             raw_message=message,
         )
 
+    def extract(self, text: str, schema: dict[str, Any]) -> tuple[dict[str, Any] | None, LLMReply]:
+        """Structured output: ask for JSON that matches `schema` (Ollama `format`).
+
+        Much easier for a small model than free-form tool calling, so the agent
+        uses it as a fallback when the model skips the tool.
+        """
+        import json
+
+        import httpx
+
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": (
+                    "Extract the customer's details from the user's message as JSON. "
+                    "The message may be in Arabic or English. Use null for any value "
+                    "that is not stated. Never invent values. Contract: monthly / "
+                    "شهري = month-to-month, yearly / سنوي = one-year, two years / "
+                    "سنتين = two-year. Internet: fiber / فايبر / ألياف = fiber, "
+                    "DSL = dsl, no internet = none.")},
+                {"role": "user", "content": text},
+            ],
+            "format": schema,
+            "stream": False,
+            "keep_alive": "30m",
+            "options": {"temperature": 0, "num_predict": 128},
+        }
+        try:
+            response = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout_s)
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise LLMError(f"Ollama request failed: {exc}") from exc
+
+        data = response.json()
+        content = (data.get("message") or {}).get("content", "") or ""
+        reply = LLMReply(
+            content=content,
+            prompt_tokens=int(data.get("prompt_eval_count", 0) or 0),
+            completion_tokens=int(data.get("eval_count", 0) or 0),
+        )
+        try:
+            parsed = json.loads(content)
+        except json.JSONDecodeError:
+            return None, reply
+        return (parsed if isinstance(parsed, dict) else None), reply
+
     def is_ready(self) -> bool:
         """True when Ollama answers and the configured model is pulled."""
         import httpx
