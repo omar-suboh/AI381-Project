@@ -28,9 +28,10 @@ minikube image load churn-api:local
 ```
 
 Apply the manifests and wait for the Deployment to become available:
+"The manifests use images from GHCR. Normal deployment is through Argo CD (see docs/GITOPS.md)."
 
 ```powershell
-kubectl apply -f k8s/
+kubectl apply -k k8s/
 kubectl rollout status deployment/churn-api
 kubectl get pods -l app=churn-api -o wide
 kubectl get service churn-api
@@ -109,23 +110,22 @@ Press `Ctrl+C` to stop watching. The Deployment controller creates a replacement
 
 Restart the Deployment:
 
-```powershell
+```bash
 kubectl rollout restart deployment/churn-api
 kubectl rollout status deployment/churn-api
 ```
 
-View rollout history:
+Argo CD keeps the cluster matching Git and undoes `kubectl rollout undo`. To roll back, revert the deploy commit:
 
-```powershell
-kubectl rollout history deployment/churn-api
+```bash
+git switch main
+git pull
+git log --oneline -10            # find the "deploy: sha-..." commit
+git revert <deploy-commit-hash>
+git push
 ```
 
-Undo the most recent rollout:
-
-```powershell
-kubectl rollout undo deployment/churn-api
-kubectl rollout status deployment/churn-api
-```
+The push also starts CI. If CI passes, it writes a new deploy commit with new tags, so to undo a bad code change, revert that change as well.
 
 ## 7. Common problems
 
@@ -170,7 +170,8 @@ Then send requests to `http://localhost:8001`.
 ## 8. Remove the deployment
 
 ```powershell
-kubectl delete -f k8s/
+kubectl delete -f argocd/application.yaml
+kubectl delete -k k8s/
 ```
 
 This removes the Kubernetes Deployment and Service; it does not delete the source code or local Docker image.

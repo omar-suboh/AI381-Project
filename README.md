@@ -47,9 +47,10 @@ minikube image load churn-api:local
 ```
 
 Apply the Kubernetes Deployment and Service:
+"The manifests use images from GHCR. Normal deployment is through Argo CD (see docs/GITOPS.md)."
 
 ```powershell
-kubectl apply -f k8s/
+kubectl apply -k k8s/
 kubectl rollout status deployment/churn-api
 kubectl get deployments,pods,services -l app=churn-api
 ```
