@@ -9,9 +9,6 @@ on:
 permissions:
   contents: read
 
-env:
-  REGISTRY: ghcr.io
-
 jobs:
   test:
     name: Tests
@@ -51,7 +48,7 @@ jobs:
           python-version: "3.12"
       - run: pip install pip-audit
       - run: pip-audit -r requirements.txt
-      # Training deps never ship in the image, so report but don't block
+      - run: pip-audit -r agent/requirements.txt
       - name: Audit training requirements
         continue-on-error: true
         run: pip-audit -r requirements-train.txt
@@ -70,14 +67,10 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-train.txt
       - run: pip install -r requirements-train.txt
-      - name: Train and log to MLflow
-        run: python train_model.py
-      # Exit code 1 here fails the job and blocks build-scan-push
-      - name: Promotion gate
-        run: python promote_model.py
-      - name: Upload MLflow store and gate report
+      - run: python train_model.py
+      - run: python promote_model.py
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
           name: mlflow-run-${{ github.sha }}
           path: |
@@ -86,61 +79,112 @@ jobs:
             artifacts/*.json
           retention-days: 14
 
+  agent-eval:
+    name: Golden-set evaluation gate
+    needs: [test, agent-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt -r agent/requirements.txt
+
+      # Evaluate the model that will actually be deployed
+      - name: Start Ollama
+        run: |
+          MODEL=$(grep -A1 'name: LLM_MODEL' k8s/agent.yaml | awk '/value:/ {print $2}')
+          echo "LLM_MODEL=$MODEL" >> "$GITHUB_ENV"
+          docker run -d --name ollama -p 11434:11434 ollama/ollama:0.40.21
+          timeout 60 sh -c 'until docker exec ollama ollama list; do sleep 1; done'
+          docker exec ollama ollama pull "$MODEL"
+
+      - name: Start churn API and agent
+        run: |
+          python train_model.py --no-mlflow
+          nohup uvicorn src.app.main:app --port 8000 > churn-api.log 2>&1 &
+          cd agent
+          OLLAMA_URL=http://localhost:11434 CHURN_API_URL=http://localhost:8000 \
+            nohup uvicorn app.main:app --port 8080 > ../agent.log 2>&1 &
+
+      - name: Run golden set
+        run: python eval/run_eval.py --url http://localhost:8080
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-eval-${{ github.sha }}
+          path: |
+            eval/report.json
+            *.log
+
   build-scan-push:
-    name: Build, scan image, push
-    needs: [test, dependency-scan, mlflow-gate]
+    name: Build, scan, push (${{ matrix.name }})
+    needs: [test, agent-tests, dependency-scan, mlflow-gate, agent-eval]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+    strategy:
+      matrix:
+        include:
+          - {name: api, context: ".", suffix: ""}
+          - {name: agent, context: agent, suffix: "-agent"}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-
-      - id: meta
-        uses: docker/metadata-action@v5
+      - name: Image name
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}${{ matrix.suffix }}" >> "$GITHUB_ENV"
+          echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - uses: docker/build-push-action@v6
         with:
-          images: ${{ env.REGISTRY }}/${{ github.repository }}
-          tags: |
-            type=sha,format=short
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      # Build locally first so we can scan before anything is pushed
-      - name: Build image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
+          context: ${{ matrix.context }}
           load: true
-          push: false
+          tags: ${{ env.IMAGE }}:${{ env.TAG }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           build-args: |
             APT_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }}
-          tags: ${{ steps.meta.outputs.tags }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Trivy image scan
-        uses: aquasecurity/trivy-action@0.35.0
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      - uses: aquasecurity/trivy-action@0.35.0
         with:
-          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          image-ref: ${{ env.IMAGE }}:${{ env.TAG }}
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
-
-      - name: Log in to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push'
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Push exactly the image that was scanned
+      - if: github.event_name == 'push'
+        run: docker push "$IMAGE:$TAG"
 
-      - name: Push image
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/build-push-action@v6
+  deploy:
+    name: Update GitOps image tags
+    needs: build-scan-push
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: gitops-deploy
+    steps:
+      - uses: actions/checkout@v4
         with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          build-args: |
-            APT_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }}
+          ref: main
+      - name: Set new tags and commit
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          TAG="sha-${GITHUB_SHA::7}"
+          (cd k8s && kustomize edit set image \
+             "churn-api=$IMAGE:$TAG" "churn-agent=$IMAGE-agent:$TAG")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy: $TAG"
+          git pull --rebase origin main
+          git push origin main

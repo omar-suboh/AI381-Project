@@ -1,0 +1,6 @@
+{"id":"en-high","type":"tool","message":"Will a customer with a month-to-month contract, 12 months tenure, fiber internet, 85.5 a month and 4 support calls churn?","expect":{"tenure_months":12,"monthly_charges":85.5,"contract":"month-to-month","internet_service":"fiber","support_calls":4}}
+{"id":"en-low","type":"tool","message":"Churn risk for a two-year contract customer, 60 months tenure, DSL, pays 40 per month, 0 support calls?","expect":{"tenure_months":60,"monthly_charges":40,"contract":"two-year","internet_service":"dsl","support_calls":0}}
+{"id":"ar-high","type":"tool","message":"هل زبون عقده شهري، صار له 12 شهر، عنده فايبر، بيدفع 85.5 وعمل 4 مكالمات دعم، رح يترك؟","expect":{"tenure_months":12,"monthly_charges":85.5,"contract":"month-to-month","internet_service":"fiber","support_calls":4}}
+{"id":"en-missing","type":"missing","message":"Will a customer paying 85 a month with 4 support calls churn?"}
+{"id":"en-general","type":"no_tool","message":"What does customer churn mean?"}
+{"id":"limit-long","type":"block","message":"churn ","repeat":500}
