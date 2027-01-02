@@ -9,7 +9,7 @@ resources:
 images:
 - name: churn-agent
   newName: ghcr.io/omar-suboh/ai381-project-agent
-  newTag: sha-e6bcd24
+  newTag: sha-a264c5e
 - name: churn-api
   newName: ghcr.io/omar-suboh/ai381-project
-  newTag: sha-e6bcd24
+  newTag: sha-a264c5e
