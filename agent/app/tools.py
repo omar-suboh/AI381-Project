@@ -110,7 +110,21 @@ class ChurnTool:
     def __call__(self, raw_args: dict[str, Any] | str) -> dict[str, Any]:
         args = normalise_churn_args(raw_args)
         result = self._post(self.url, args, self.timeout_s)
-        return {"input": args, **result}
+
+        probability = float(
+            result.get("churn_probability", result.get("probability"))
+        )
+
+        prediction = result.get("prediction")
+        if prediction is None:
+            prediction = int(probability >= 0.5)
+
+        return {
+            "input": args,
+            **result,
+            "probability": probability,
+            "prediction": int(prediction),
+        }
 
 
 def _httpx_post(url: str, payload: dict, timeout_s: float) -> dict:

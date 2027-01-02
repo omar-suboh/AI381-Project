@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "rates": {
+    "tool": 1.0,
+    "missing": 1.0,
+    "no_tool": 1.0,
+    "block": 1.0
+  },
+  "cases": [
+    {
+      "id": "en-high",
+      "type": "tool",
+      "passed": true,
+      "reason": null,
+      "latency_ms": 8359.9
+    },
+    {
+      "id": "en-low",
+      "type": "tool",
+      "passed": true,
+      "reason": null,
+      "latency_ms": 7373.3
+    },
+    {
+      "id": "ar-high",
+      "type": "tool",
+      "passed": true,
+      "reason": null,
+      "latency_ms": 11680.6
+    },
+    {
+      "id": "en-missing",
+      "type": "missing",
+      "passed": true,
+      "reason": null,
+      "latency_ms": 10747.0
+    },
+    {
+      "id": "en-general",
+      "type": "no_tool",
+      "passed": true,
+      "reason": null,
+      "latency_ms": 3392.2
+    },
+    {
+      "id": "limit-long",
+      "type": "block",
+      "passed": true,
+      "reason": null,
+      "latency_ms": null
+    }
+  ]
+}

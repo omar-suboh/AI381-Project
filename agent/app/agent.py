@@ -151,7 +151,7 @@ def run_agent(user_message: str, llm: ChatModel, tools: list[Tool], *, max_steps
         result.steps = step
         with span("llm.chat", **{"llm.model": llm.model, "agent.step": step}) as s:
             started = time.perf_counter()
-            reply = llm.chat(messages, specs)
+            reply = llm.chat(messages, specs if wants_prediction else [])
             elapsed = time.perf_counter() - started
             set_attributes(s, **{
                 "llm.prompt_tokens": reply.prompt_tokens,
@@ -197,6 +197,16 @@ def run_agent(user_message: str, llm: ChatModel, tools: list[Tool], *, max_steps
             if (wants_prediction and record.result
                     and not _all_stated(record.result["input"], user_message)):
                 record.result, record.error = None, "details not given by the user"
+
+                if hasattr(llm, "extract"):
+                    extracted = _extract_and_predict(
+                        user_message, llm, registry, messages,
+                        specs, result, on_llm, on_tool
+                    )
+                    if extracted is not None:
+                        result.answer = extracted
+                        return result
+
                 result.answer = NEEDS_DETAILS_AR if ARABIC.search(user_message) else NEEDS_DETAILS_EN
                 return result
             payload = record.result if record.error is None else {"error": record.error}

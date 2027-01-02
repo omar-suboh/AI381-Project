@@ -15,7 +15,7 @@ from .config import settings
 from .guardrails import check_input
 from .llm import LLMError, LLMReply, OllamaClient
 from .tools import ChurnTool
-from .tracing import current_trace_id, span
+from .tracing import configure_tracing, current_trace_id, span
 
 class UTF8JSONResponse(JSONResponse):
     # Some clients (Windows PowerShell 5.1) mis-decode Arabic without an explicit charset.
@@ -23,6 +23,9 @@ class UTF8JSONResponse(JSONResponse):
 
 
 app = FastAPI(title="Churn Agent", version="1.0.0", default_response_class=UTF8JSONResponse)
+@app.on_event("startup")
+def startup_tracing():
+    configure_tracing()
 app.state.llm = OllamaClient(
     settings.ollama_url, settings.model,
     temperature=settings.temperature,
